@@ -110,7 +110,7 @@ int main(void)
       HAL_ADC_PollForConversion(&hadc1,10);
       adc_val=HAL_ADC_GetValue(&hadc1);
       voltage=adc_val*3.3f/4095.0f;
-      HAL_ADC_Stop(&hadc1)
+      HAL_ADC_Stop(&hadc1);
     }
   }
   /* USER CODE END 3 */
