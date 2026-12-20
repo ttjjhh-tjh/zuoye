@@ -51,3 +51,25 @@
 位置；3-2/Core/Src/main.c 的 main函数前、while(1)内
 操作；USART1 配 115200、8 数据位、无校验、1 停止位并开全局中断，USER CODE 2 里用 HAL_UART_Receive_IT 启动单字节中断接收；回调里把字节交给 Parse_Byte：遇 '\r' 直接丢弃，遇 '\n' 结束当前行并 lineIndex++，收到 2 行置 ready=1；普通字符在长度 <32 时存入 line[lineIndex]，每行最多 32 个字母；主循环见 ready 后调用 Solve：用 static dp[33][33] 求最长公共连续子串，两字符相等则 dp=左上+1，不等则 dp=0，边算边记 bestlen 与该子串在第一行的起点 beststart，长度并列时取起点更小的；结果按“子串\r\n”回复，无公共则回“NONE\r\n”；回复后清 linelen[0]、linelen[1] 与 ready，等待下一组输入
 现象；发 BLUEBOAT / REDBOAT 各一次回车 → 回 BOAT；发 ABC / XYZ → 回 NONE；发 ABXXCD / CDYYAB → 回 AB
+
+电控组第四次作业
+
+4-1 LM75A 温度采集并串口显示
+位置；4-1/Core/Src/main.c 的 main函数前、while(1)内
+操作；I2C1配PB6=SCL、PB7=SDA，USART1配PA9/PA10、115200 8N1，TIM2配PSC=71、ARR=999 → 1ms 中断，回调里tick++，满500ms置read_flag;主循环read_flag后调用LM75A_ReadTemp()：先发地址和指针寄存器0x00再用HAL_I2C_Master_Receive 读2字节，拼成int16 右移5位取11位补码，乘0.125得温度；用sprintf 拼 "temp:%.3f C\r\n"，HAL_UART_Transmit从USART1发出
+现象；串口每 0.5 秒打印一行温度，手捏传感器数值上升、松手回落
+
+4-2 W25Q64 写入、断电保存、上电读回
+位置；4-2/Core/Src/main.c 的 main函数前、while(1)内
+操作；SPI1 配 Full-Duplex Master、8位、MSB、Prescaler=64（1.125MHz）、CPOL=Low、CPHA=1Edge，PA4=W25Q_CS、PA5=SCK、PA6=MISO、PA7=MOSI；USART1 115200；命令以回车结束：w<数字> 先发 0x06 写使能，再发0x20+00 00 00 擦除地 0扇区、0x02+地址+数据 页编程，r发0x03+地址,读16字节并回显；读写用HAL_SPI_Transmit/HAL_SPI_Receive，等擦写完成用读状态0x05轮询BUSY位
+现象；发 w123回OK,再发r回12345;断电后重新上电发r仍回123
+
+4-3a CAN 发送板
+位置；4-3a/Core/Src/main.c 的 main函数前、while(1)内
+操作；CAN 配 Prescaler=4、BS1=4TQ、BS2=4TQ、SJW=1TQ → 1Mbit/s，PA11=CAN_RX、PA12=CAN_TX，PA1 按键上拉输入；20ms 消抖确认按下后把 mode 在 0/1 之间翻转，用 CAN_Send 发标准帧 ID=0x123、DLC=1、data[0]=mode
+现象；每按一次按钮，CAN总线上发出一帧
+
+4-3b CAN 接收板
+位置；4-3b/Core/Src/main.c 的 main函数前、while(1)内
+操作:CAN位时序与发送板相同；过滤器用 IDMASK、32位、FilterIdHigh=0x123<<5、FilterMaskIdHigh=0x7FF<<5、FIFO0、ENABLE；主循环轮询FIFO0，收到 ID=0x123 的帧后取data[0]赋给mode；mode=0 时 LED 常亮，mode=1 时每250ms翻转一次（2Hz 闪烁）
+现象；上电LED常亮；按发送板按钮后LED变2Hz闪烁，再按一次恢复常亮
