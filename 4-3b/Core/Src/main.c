@@ -46,6 +46,8 @@
 /* USER CODE BEGIN PV */
 uint8_t mode=0;
 uint32_t blinkTime=0;
+uint8_t data[8];
+uint8_t flag=0;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -72,13 +74,16 @@ static void CAN_Init(void)
   f.SlaveStartFilterBank = 14;
 
   HAL_CAN_ConfigFilter(&hcan, &f);
-  HAL_CAN_Start(&hcan);
+  if(HAL_CAN_Start(&hcan)==HAL_OK)
+	{
+		flag=1;
+	}
+		
 }
 
 static uint8_t CAN_Receive(uint8_t *mode)
 {
   CAN_RxHeaderTypeDef h;
-  uint8_t data[8];
 
   if(HAL_CAN_GetRxFifoFillLevel(&hcan,CAN_RX_FIFO0)==0)
   {
